@@ -594,7 +594,7 @@ __global__ void stir_spmv_cuda_kernel_v6(int tilem, int tilen, int rowA, int col
                             unsigned int ellidx = d_ell_compressedIdx[ellcol >> 1];
                             ellcol = ellcol % 2;
                             ellcol = ellcol == 0 ? (ellidx & num_f) >> 4 : ellidx & num_b;
-                            MAT_VAL_TYPE r_x_gathered = lane_id < WARP_SIZE ? __shfl_sync(0x0000ffff, r_x, ellcol) : __shfl_sync(0xffff0000, r_x, ellcol);
+                            MAT_VAL_TYPE r_x_gathered = lane_id < WARP_SIZE ? __shfl_sync(0xffffffff, r_x, ellcol) : __shfl_sync(0xffffffff, r_x, ellcol);
                             sum += d_Blockell_Val[ellwoffset + rj] * r_x_gathered;
                         }
                         sum += __shfl_down_sync(0xffffffff, sum, BLOCK_SIZE);
@@ -1015,11 +1015,12 @@ void call_tilespmv_cuda(char *filename,
         err = A.inputCSR(coototal, d_deferredcoo_ptr, d_deferredcoo_colidx, d_deferredcoo_val);
 
         err = A.setX(d_x);
-
+        printf("%s", cudaGetLastError());
         A.setSigma(ANONYMOUSLIB_AUTO_TUNED_SIGMA);
 
         // warmup device
-        A.warmup();
+        // A.warmup();
+        // return;
 
         anonymouslib_timer asCSR5_timer;
         asCSR5_timer.start();
@@ -1027,6 +1028,7 @@ void call_tilespmv_cuda(char *filename,
         err = A.asCSR5();
         double csr2csr5 = asCSR5_timer.stop();
     }
+
     int *d_coodeferoffset;
     int *d_deferbuf_coooff;
     int *d_deferbuf_dxoff;

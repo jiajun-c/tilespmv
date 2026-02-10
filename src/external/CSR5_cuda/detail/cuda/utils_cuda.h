@@ -106,7 +106,7 @@ vT sum_32_shfl(vT sum)
 
     #pragma unroll
     for(int mask = ANONYMOUSLIB_CSR5_OMEGA / 2 ; mask > 0 ; mask >>= 1)
-        sum += __shfl_xor(sum, mask);
+        sum += __shfl_xor_sync(0xffffffff, sum, mask);
 
     return sum;
 }
@@ -167,15 +167,15 @@ T scan_32_shfl(T         x,
 //        x = local_id >= offset ? x + y : x;
 //    }
 
-    T y = __shfl_up(x, 1);
+    T y = __shfl_up_sync(0xffffffff, x, 1);
     x = local_id >= 1 ? x + y : x;
-    y = __shfl_up(x, 2);
+    y = __shfl_up_sync(0xffffffff,x, 2);
     x = local_id >= 2 ? x + y : x;
-    y = __shfl_up(x, 4);
+    y =  __shfl_up_sync(0xffffffff,x, 4);
     x = local_id >= 4 ? x + y : x;
-    y = __shfl_up(x, 8);
+    y =  __shfl_up_sync(0xffffffff,x, 8);
     x = local_id >= 8 ? x + y : x;
-    y = __shfl_up(x, 16);
+    y =  __shfl_up_sync(0xffffffff,x, 16);
     x = local_id >= 16 ? x + y : x;
 
     return x;
@@ -193,29 +193,28 @@ enum
 
 // inclusive scan for double data type
 __forceinline__ __device__
-double scan_32_shfl(double    x)
+double scan_32_shfl(double x)
 {
+    // 获取当前线程在 Warp 中的位置 (0-31)
+    int lane_id = threadIdx.x & 31;
+
+    // 0xffffffff 表示全 Warp 掩码
+    // 循环展开，进行 Warp 内的前缀和 (Inclusive Scan)
     #pragma unroll
-    for (int STEP = 0; STEP < STEPS; STEP++)
+    for (int step = 1; step <= 16; step <<= 1)
     {
-        // Use predicate set from SHFL to guard against invalid peers
-        asm(
-            "{"
-            "  .reg .s32 lo;"
-            "  .reg .s32 hi;"
-            "  .reg .pred p;"
-            "  mov.b64 {lo, hi}, %1;"
-            "  shfl.up.b32 lo|p, lo, %2, %3;"
-            "  shfl.up.b32 hi|p, hi, %2, %3;"
-            "  mov.b64 %0, {lo, hi};"
-            "  @p add.f64 %0, %0, %1;"
-            "}"
-            : "=d"(x) : "d"(x), "r"(1 << STEP), "r"(SHFL_C));
+        // 向高位偏移 step，读取上游线程的值
+        double tmp = __shfl_up_sync(0xffffffff, x, step);
+        
+        // 只有当当前线程号 >= step 时，才累加（模拟汇编中的 @p 谓词判断）
+        if (lane_id >= step)
+        {
+            x += tmp;
+        }
     }
 
     return x;
 }
-
 // exclusive scan
 template<typename T>
 __inline__ __device__
@@ -261,7 +260,7 @@ T scan_plus1_shfl(volatile  T *s_scan,
         if (lane_id == ANONYMOUSLIB_THREAD_BUNCH - 1)
             s_scan[seg_id] = r_scan;
 
-        r_scan = __shfl_up(r_scan, 1);
+        r_scan = __shfl_up_sync(0xffffffff, r_scan, 1);
         r_scan = lane_id ? r_scan : 0;
     //}
 

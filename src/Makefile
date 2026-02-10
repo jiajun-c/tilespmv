@@ -5,13 +5,13 @@ CC=nvcc
 MAT_VAL_TYPE = double
 
 
-NVCC_FLAGS = -O3 -w -arch=compute_61 -code=sm_86 -gencode=arch=compute_61,code=sm_86
+NVCC_FLAGS = -O3 -w -arch=compute_90 -code=sm_90 -gencode=arch=compute_90,code=sm_90
 
 #ENVIRONMENT_PARAMETERS
-CUDA_INSTALL_PATH = /usr/local/cuda-11.1
+CUDA_INSTALL_PATH = /usr/local/cuda-12.4
 
 #includes
-INCLUDES = -I$(CUDA_INSTALL_PATH)/include -I/home/usr/NVIDIA_CUDA-11.1_Samples/common/inc
+INCLUDES = -I$(CUDA_INSTALL_PATH)/include -I/staff/chengjiajun/workspace/TileSpMV/cuda-samples-11.1/Common
 
 CUDA_LIBS = -L$(CUDA_INSTALL_PATH)/lib64  -lcudart
 LIBS = $(CUDA_LIBS)
